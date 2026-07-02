@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Context — Verkview</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root { --bg:#0d1117; --surface:#161b22; --surface2:#21262d; --border:#30363d; --text:#e6edf3; --muted:#7d8590; --green:#3fb950; --red:#f85149; --yellow:#d29922; --blue:#58a6ff; --purple:#a855f7; }
+        body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+
+        header { background:var(--surface); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:10; }
+        header h1 { font-size:16px; font-weight:600; letter-spacing:-0.2px; }
+        .badge { background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 10px; font-size:11px; color:var(--muted); }
+        .nav-links { margin-left:auto; display:flex; gap:6px; }
+        .nav-link { color:var(--muted); text-decoration:none; font-size:12px; padding:4px 10px; border-radius:5px; border:1px solid var(--border); transition:all 0.15s; }
+        .nav-link:hover { color:var(--text); background:var(--surface2); }
+        .nav-link.active { color:var(--text); background:var(--surface2); border-color:var(--muted); }
+
+        /* layout */
+        .layout { display:grid; grid-template-columns:220px 1fr; flex:1; height:calc(100vh - 49px); }
+        .sidebar { background:var(--surface); border-right:1px solid var(--border); overflow-y:auto; padding:16px 0; }
+        .sidebar-section { padding:0 12px; margin-bottom:24px; }
+        .sidebar-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted); padding:0 4px; margin-bottom:8px; }
+        .nav-btn { display:flex; align-items:center; gap:8px; width:100%; text-align:left; background:none; border:none; padding:7px 8px; border-radius:6px; color:var(--muted); font-size:13px; cursor:pointer; margin-bottom:1px; transition:all 0.15s; }
+        .nav-btn:hover { background:var(--surface2); color:var(--text); }
+        .nav-btn.active { background:var(--surface2); color:var(--text); font-weight:500; }
+        .env-row { display:flex; align-items:center; gap:8px; padding:5px 8px; font-size:11px; border-radius:4px; }
+        .env-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+        .env-dot.prod { background:var(--green); box-shadow:0 0 4px rgba(63,185,80,0.6); }
+        .env-dot.staging { background:var(--yellow); }
+        .env-dot.local { background:var(--blue); }
+        .env-label { color:var(--muted); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; width:56px; flex-shrink:0; }
+        .env-url { color:var(--muted); font-family:monospace; font-size:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+        /* main */
+        .main { overflow-y:auto; padding:28px 32px; display:flex; flex-direction:column; gap:20px; }
+        .tab-content { display:none; }
+        .tab-content.active { display:flex; flex-direction:column; gap:20px; }
+
+        /* cards */
+        .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; }
+        .card-title { font-size:13px; font-weight:600; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+        .card-title span { color:var(--muted); font-weight:400; font-size:12px; }
+
+        /* grid layouts */
+        .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+        .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+        .grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+        @media(max-width:900px) { .grid-2, .grid-3, .grid-4 { grid-template-columns:1fr 1fr; } }
+        @media(max-width:600px) { .grid-2, .grid-3, .grid-4 { grid-template-columns:1fr; } }
+
+        /* checklist */
+        .check-item { display:flex; align-items:flex-start; gap:8px; padding:6px 0; font-size:13px; border-bottom:1px solid var(--border); }
+        .check-item:last-child { border-bottom:none; }
+        .check-icon { font-size:14px; flex-shrink:0; margin-top:0px; }
+
+        /* tech stack */
+        .tech-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--border); font-size:13px; }
+        .tech-row:last-child { border-bottom:none; }
+        .tech-label { color:var(--muted); font-size:12px; width:130px; flex-shrink:0; }
+        .tech-value { color:var(--text); }
+        .pill { display:inline-block; background:var(--surface2); border:1px solid var(--border); border-radius:4px; padding:1px 7px; font-size:11px; font-family:monospace; color:var(--muted); }
+
+        /* tables */
+        table { width:100%; border-collapse:collapse; font-size:12px; }
+        th { text-align:left; padding:8px 12px; color:var(--muted); font-weight:600; border-bottom:1px solid var(--border); font-size:11px; text-transform:uppercase; letter-spacing:0.5px; }
+        td { padding:8px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+        tr:last-child td { border-bottom:none; }
+        tr:hover td { background:rgba(255,255,255,0.02); }
+
+        /* pricing cards */
+        .pricing-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+        @media(max-width:700px) { .pricing-grid { grid-template-columns:1fr; } }
+        .pricing-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; display:flex; flex-direction:column; gap:10px; }
+        .pricing-card.featured { border-color:var(--blue); box-shadow:0 0 12px rgba(88,166,255,0.12); }
+        .pricing-tier { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
+        .pricing-price { font-size:28px; font-weight:700; letter-spacing:-1px; }
+        .pricing-price sub { font-size:13px; font-weight:400; color:var(--muted); }
+        .pricing-ai { font-size:12px; color:var(--muted); padding:5px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+        .pricing-target { font-size:12px; color:var(--muted); }
+
+        /* phase cards */
+        .phase-list { display:flex; flex-direction:column; gap:12px; }
+        .phase-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; display:grid; grid-template-columns:auto 1fr auto; gap:14px; align-items:start; }
+        .phase-num { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex-shrink:0; }
+        .phase-body { flex:1; }
+        .phase-title { font-size:14px; font-weight:600; margin-bottom:4px; display:flex; align-items:center; gap:8px; }
+        .phase-trigger { font-size:12px; color:var(--muted); margin-bottom:6px; }
+        .phase-features { font-size:12px; color:var(--muted); }
+        .phase-features li { margin-left:14px; margin-top:2px; }
+        .phase-badge { font-size:11px; padding:3px 10px; border-radius:12px; white-space:nowrap; align-self:flex-start; }
+        .phase-badge.complete { background:rgba(63,185,80,0.15); color:var(--green); border:1px solid rgba(63,185,80,0.3); }
+        .phase-badge.pending { background:rgba(88,166,255,0.1); color:var(--blue); border:1px solid rgba(88,166,255,0.2); }
+        .phase-badge.future { background:var(--surface2); color:var(--muted); border:1px solid var(--border); }
+
+        /* decisions */
+        .decision-item { padding:14px 0; border-bottom:1px solid var(--border); display:grid; grid-template-columns:90px 1fr; gap:12px; align-items:start; }
+        .decision-item:last-child { border-bottom:none; }
+        .decision-date { font-size:11px; color:var(--muted); font-family:monospace; padding-top:2px; }
+        .decision-title { font-size:13px; font-weight:600; margin-bottom:3px; }
+        .decision-body { font-size:12px; color:var(--muted); line-height:1.6; }
+
+        /* stat boxes */
+        .stat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+        @media(max-width:700px) { .stat-grid { grid-template-columns:1fr 1fr; } }
+        .stat-box { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px; }
+        .stat-value { font-size:22px; font-weight:700; margin-bottom:3px; }
+        .stat-label { font-size:11px; color:var(--muted); }
+
+        /* warning banner */
+        .warn-banner { background:rgba(210,153,34,0.08); border:1px solid rgba(210,153,34,0.3); border-radius:8px; padding:12px 16px; font-size:13px; color:var(--yellow); display:flex; align-items:flex-start; gap:8px; }
+        .info-banner { background:rgba(88,166,255,0.06); border:1px solid rgba(88,166,255,0.2); border-radius:8px; padding:12px 16px; font-size:13px; color:var(--blue); display:flex; align-items:flex-start; gap:8px; }
+        .success-banner { background:rgba(63,185,80,0.08); border:1px solid rgba(63,185,80,0.3); border-radius:8px; padding:12px 16px; font-size:13px; color:var(--green); display:flex; align-items:flex-start; gap:8px; }
+        .banner-icon { font-size:16px; flex-shrink:0; }
+
+        /* person cards */
+        .persona-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; }
+        .persona-title { font-size:13px; font-weight:600; margin-bottom:8px; }
+        .persona-detail { font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
+        .persona-row { display:flex; gap:6px; }
+        .persona-key { color:var(--muted); width:60px; flex-shrink:0; }
+        .persona-val { color:var(--text); }
+
+        /* compliance bar */
+        .compliance-row { display:flex; align-items:center; gap:12px; font-size:12px; padding:5px 0; }
+        .compliance-label { color:var(--muted); width:220px; flex-shrink:0; }
+        .compliance-bar { flex:1; height:6px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+        .compliance-fill { height:100%; border-radius:3px; }
+        .compliance-pct { width:36px; text-align:right; font-weight:600; font-size:11px; }
+
+        /* schema table */
+        .schema-field { display:flex; gap:0; border-bottom:1px solid var(--border); font-size:12px; }
+        .schema-field:last-child { border-bottom:none; }
+        .sf-name { font-family:monospace; color:var(--blue); padding:5px 12px; width:200px; flex-shrink:0; }
+        .sf-type { font-family:monospace; color:var(--purple); padding:5px 0; width:140px; flex-shrink:0; }
+        .sf-note { color:var(--muted); padding:5px 12px; }
+
+        h2 { font-size:15px; font-weight:600; letter-spacing:-0.2px; }
+        .section-desc { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5; }
+    </style>
+</head>
+<body>
+
+<header>
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+        <rect x="1" y="1" width="7" height="7" rx="1.5" fill="#a855f7"/>
+        <rect x="10" y="1" width="7" height="7" rx="1.5" fill="#3b82f6"/>
+        <rect x="1" y="10" width="7" height="7" rx="1.5" fill="#22c55e"/>
+        <rect x="10" y="10" width="7" height="7" rx="1.5" fill="#f59e0b"/>
+    </svg>
+    <h1>Project Context</h1>
+    <span class="badge">Verkview — v2.9</span>
+    <nav class="nav-links">
+        <a class="nav-link" href="visualization.html">Orchestration</a>
+        <a class="nav-link" href="decision-tree.html">Calibration Logic</a>
+        <a class="nav-link active" href="project-context.html">Project Context</a>
+    </nav>
+</header>
+
+<div class="layout">
+    <nav class="sidebar">
+        <div class="sidebar-section">
+            <div class="sidebar-label">Sections</div>
+            <button class="nav-btn active" onclick="showTab('status', this)">📊 Status</button>
+            <button class="nav-btn" onclick="showTab('architecture', this)">🏗️ Architecture</button>
+            <button class="nav-btn" onclick="showTab('roadmap', this)">🗺️ Roadmap</button>
+            <button class="nav-btn" onclick="showTab('decisions', this)">🔑 Key Decisions</button>
+        </div>
+        <div class="sidebar-section">
+            <div class="sidebar-label">Environments</div>
+            <div class="env-row"><span class="env-dot prod"></span><span class="env-label">Prod</span><span class="env-url">app.verkview.eu</span></div>
+            <div class="env-row"><span class="env-dot prod"></span><span class="env-label">API</span><span class="env-url">fly.dev (v47)</span></div>
+            <div class="env-row"><span class="env-dot staging"></span><span class="env-label">Staging</span><span class="env-url">vercel.app</span></div>
+            <div class="env-row"><span class="env-dot staging"></span><span class="env-label">Stg API</span><span class="env-url">staging.fly.dev</span></div>
+            <div class="env-row"><span class="env-dot local"></span><span class="env-label">Local</span><span class="env-url">:5173 / :8080</span></div>
+        </div>
+    </nav>
+
+    <div class="main">
+
+    <div style="border-left:3px solid var(--border);padding:10px 16px;background:var(--surface);border-radius:0 8px 8px 0;font-size:13px;color:var(--muted);line-height:1.7;">
+        This is the document that replaces onboarding. Anyone joining this project — human or agent — reads this first. It contains the current state of the system: what's been built, what's been decided, what's in progress, and why. Keeping it current is part of the design work.
+    </div>
+
+    <!-- ── STATUS ─────────────────────────────────────────── -->
+    <div id="tab-status" class="tab-content active">
+
+        <div class="stat-grid">
+            <div class="stat-box">
+                <div class="stat-value" style="color:var(--green)">✅ Live</div>
+                <div class="stat-label">Production status</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" style="color:var(--green)">95%+</div>
+                <div class="stat-label">GDPR compliance</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">v47</div>
+                <div class="stat-label">Backend version (Fly.io)</div>
+            </div>
+        </div>
+
+        <div class="warn-banner">
+            <span class="banner-icon">🔒</span>
+            <div>
+                <strong>Pricing embargo active.</strong> Subscription/pricing features remain on the <code>pricing-with-ui</code> staging branch only until January 2027. Do NOT cherry-pick to <code>master</code> without explicit approval.
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title">✅ What Works in Production</div>
+                <div class="check-item"><span class="check-icon">✅</span><span>User registration &amp; login (JWT, fixed Dec 23)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Cloud-based task management (PostgreSQL)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Time tracking per task (optional toggle)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Labels &amp; categories</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Drag-and-drop task movement</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Responsive design (mobile / tablet / desktop)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Calendar view with due dates</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>List view &amp; bulk operations</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Dark mode (localStorage persist)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Design System 2.0 — WCAG 2.1 AA</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Password management (forgot + change)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>GDPR settings (export, consent, deletion)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>AI Chat interface (mock mode)</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>9-layer security architecture</span></div>
+                <div class="check-item"><span class="check-icon">✅</span><span>Audit logging &amp; breach notification</span></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px;">
+                <div class="card">
+                    <div class="card-title">⚠️ Still Missing (High Priority)</div>
+                    <div class="check-item"><span class="check-icon">🔮</span><span>Add Customers and Invoicing (future phase)</span></div>
+                    <div class="check-item"><span class="check-icon">🔮</span><span>Documentation (future phase)</span></div>
+                    <div class="check-item"><span class="check-icon">🔮</span><span>Team collaboration (future phase)</span></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">GDPR Compliance Progress</div>
+                    <div class="compliance-row">
+                        <span class="compliance-label">User Rights (export, consent, delete)</span>
+                        <div class="compliance-bar"><div class="compliance-fill" style="width:100%;background:var(--green)"></div></div>
+                        <span class="compliance-pct" style="color:var(--green)">100%</span>
+                    </div>
+                    <div class="compliance-row">
+                        <span class="compliance-label">Audit Logging</span>
+                        <div class="compliance-bar"><div class="compliance-fill" style="width:100%;background:var(--green)"></div></div>
+                        <span class="compliance-pct" style="color:var(--green)">100%</span>
+                    </div>
+                    <div class="compliance-row">
+                        <span class="compliance-label">Data Processor Management</span>
+                        <div class="compliance-bar"><div class="compliance-fill" style="width:100%;background:var(--green)"></div></div>
+                        <span class="compliance-pct" style="color:var(--green)">100%</span>
+                    </div>
+                    <div class="compliance-row">
+                        <span class="compliance-label">Encryption at Rest</span>
+                        <div class="compliance-bar"><div class="compliance-fill" style="width:60%;background:var(--yellow)"></div></div>
+                        <span class="compliance-pct" style="color:var(--yellow)">60%</span>
+                    </div>
+                    <div class="compliance-row">
+                        <span class="compliance-label">Email Verification</span>
+                        <div class="compliance-bar"><div class="compliance-fill" style="width:15%;background:var(--red)"></div></div>
+                        <span class="compliance-pct" style="color:var(--red)">15%</span>
+                    </div>
+                    <div style="margin-top:10px; font-size:12px; color:var(--muted)">Overall: <strong style="color:var(--green)">95%+</strong> — EU-ready (Phases 1–6 complete)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">🚀 Deployment Workflow <span>— MANDATORY 3-step order</span></div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+                <div style="padding:16px;border-right:1px solid var(--border);">
+                    <div style="font-size:11px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">1 — Localhost</div>
+                    <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Test first</div>
+                    <div style="font-size:12px;color:var(--muted);line-height:1.6;"><code style="font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:3px;">localhost:5173</code><br>All changes verified locally before any push.</div>
+                </div>
+                <div style="padding:16px;border-right:1px solid var(--border);">
+                    <div style="font-size:11px;font-weight:700;color:var(--yellow);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">2 — Staging</div>
+                    <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Push to <code style="font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:3px;">pricing-with-ui</code></div>
+                    <div style="font-size:12px;color:var(--muted);line-height:1.6;">Pricing &amp; subscription features live here permanently until March 2026.</div>
+                </div>
+                <div style="padding:16px;">
+                    <div style="font-size:11px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">3 — Production</div>
+                    <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Cherry-pick to <code style="font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:3px;">master</code></div>
+                    <div style="font-size:12px;color:var(--muted);line-height:1.6;">Only non-pricing features. Only when user explicitly says "push to production".</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── ARCHITECTURE ──────────────────────────────────── -->
+    <div id="tab-architecture" class="tab-content">
+
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title">Frontend Stack <span>kanban-board/ · Vue 3</span></div>
+                <div class="tech-row"><span class="tech-label">Framework</span><span class="tech-value">Vue 3.5+ (Composition API)</span></div>
+                <div class="tech-row"><span class="tech-label">Language</span><span class="tech-value">TypeScript 5.7+ (strict)</span></div>
+                <div class="tech-row"><span class="tech-label">State</span><span class="tech-value">Pinia 2.3+ (4 stores)</span></div>
+                <div class="tech-row"><span class="tech-label">Styling</span><span class="tech-value">Tailwind CSS 3.4+ + Design System 2.0</span></div>
+                <div class="tech-row"><span class="tech-label">Icons</span><span class="tech-value">lucide-vue-next</span></div>
+                <div class="tech-row"><span class="tech-label">Build</span><span class="tech-value">Vite 6+</span></div>
+                <div class="tech-row"><span class="tech-label">Testing</span><span class="tech-value">Vitest (unit) · Playwright E2E (planned)</span></div>
+                <div class="tech-row"><span class="tech-label">Deploy</span><span class="tech-value">Vercel (auto from master)</span></div>
+                <div class="tech-row"><span class="tech-label">PWA</span><span class="tech-value">Workbox service worker, offline cache</span></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Backend Stack <span>kanban-backend/ · Node.js</span></div>
+                <div class="tech-row"><span class="tech-label">Runtime</span><span class="tech-value">Node.js 20+ LTS</span></div>
+                <div class="tech-row"><span class="tech-label">Framework</span><span class="tech-value">Express.js 4.21+</span></div>
+                <div class="tech-row"><span class="tech-label">Language</span><span class="tech-value">TypeScript 5.7+</span></div>
+                <div class="tech-row"><span class="tech-label">ORM</span><span class="tech-value">Prisma 6+</span></div>
+                <div class="tech-row"><span class="tech-label">Database</span><span class="tech-value">PostgreSQL 16+ (Fly.io managed)</span></div>
+                <div class="tech-row"><span class="tech-label">Auth</span><span class="tech-value">JWT (15 min access · 7 day refresh)</span></div>
+                <div class="tech-row"><span class="tech-label">Security</span><span class="tech-value">Helmet, CORS, bcrypt v5.1.1, rate limiting</span></div>
+                <div class="tech-row"><span class="tech-label">Deploy</span><span class="tech-value">Fly.io (Docker, 2 machines, auto-stop)</span></div>
+                <div class="tech-row"><span class="tech-label">Cost</span><span class="tech-value">~$5–10/month total (both platforms)</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Pinia Stores</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+                <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:12px;">
+                    <div style="font-family:monospace;font-size:12px;color:var(--blue);margin-bottom:5px;">kanbanStore</div>
+                    <div style="font-size:11px;color:var(--muted);">Tasks, labels, timers. Core board logic. Dual-mode (API + localStorage).</div>
+                </div>
+                <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:12px;">
+                    <div style="font-family:monospace;font-size:12px;color:var(--blue);margin-bottom:5px;">authStore</div>
+                    <div style="font-size:11px;color:var(--muted);">JWT auth, access/refresh tokens, user profile.</div>
+                </div>
+                <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:12px;">
+                    <div style="font-family:monospace;font-size:12px;color:var(--blue);margin-bottom:5px;">projectStore</div>
+                    <div style="font-size:11px;color:var(--muted);">Multi-project management (future use).</div>
+                </div>
+                <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:12px;">
+                    <div style="font-family:monospace;font-size:12px;color:var(--blue);margin-bottom:5px;">suggestionsStore</div>
+                    <div style="font-size:11px;color:var(--muted);">AI task suggestions (accept / edit / reject).</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Database Schema <span>Prisma · PostgreSQL · Source of truth: prisma/schema.prisma</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div>
+                    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Core Tables</div>
+                    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;overflow:hidden;">
+                        <div class="schema-field"><span class="sf-name">User</span><span class="sf-type">id, email</span><span class="sf-note">JWT auth, role, emailVerified</span></div>
+                        <div class="schema-field"><span class="sf-name">Session</span><span class="sf-type">userId FK</span><span class="sf-note">Refresh token, IP, userAgent</span></div>
+                        <div class="schema-field"><span class="sf-name">Task</span><span class="sf-type">userId FK</span><span class="sf-note">sectionId, dueDate, timerState, timeTracked</span></div>
+                        <div class="schema-field"><span class="sf-name">Label</span><span class="sf-type">userId FK</span><span class="sf-note">name, color</span></div>
+                        <div class="schema-field"><span class="sf-name">AuditLog</span><span class="sf-type">userId FK</span><span class="sf-note">action, details JSON, ipAddress</span></div>
+                        <div class="schema-field"><span class="sf-name">Waitlist</span><span class="sf-type">email</span><span class="sf-note">Landing page signups</span></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Design Patterns</div>
+                    <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
+                        <div class="check-item"><span class="check-icon">🔑</span><span>All tables have <code style="font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:3px;">userId</code> FK — row-level security enforced</span></div>
+                        <div class="check-item"><span class="check-icon">🆔</span><span>UUIDs for all IDs (not auto-increment)</span></div>
+                        <div class="check-item"><span class="check-icon">⏱</span><span>Automatic <code style="font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:3px;">createdAt</code> / <code style="font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:3px;">updatedAt</code></span></div>
+                        <div class="check-item"><span class="check-icon">🗑</span><span>Soft deletes planned (not yet: needs <code style="font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:3px;">deletedAt</code>)</span></div>
+                        <div class="check-item"><span class="check-icon">📋</span><span>Audit logging for all mutations</span></div>
+                        <div class="check-item"><span class="check-icon">✅</span><span>Dec 21: Added <code style="font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:3px;">dueDate</code> &amp; <code style="font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:3px;">timeTrackingEnabled</code> to Task</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Hard Constraints <span>— cannot change without major effort</span></div>
+            <table>
+                <thead><tr><th>Constraint</th><th>Rule</th><th>Reason</th></tr></thead>
+                <tbody>
+                    <tr><td>API backwards compat</td><td>19 endpoints in prod — no breaking changes</td><td>Live users depend on them</td></tr>
+                    <tr><td>Tech stack locked</td><td>Vue 3, Node+Express, PostgreSQL, Prisma</td><td>Migration cost too high</td></tr>
+                    <tr><td>TypeScript strict</td><td>strict:true, no <code>any</code></td><td>Prevents runtime bugs at scale</td></tr>
+                    <tr><td>Auth pattern fixed</td><td>JWT access (15 min) + refresh (7 days)</td><td>Security &amp; UX balance</td></tr>
+                    <tr><td>AI keys in backend</td><td>All AI proxied via <code>/api/ai/*</code></td><td>Never expose keys to frontend</td></tr>
+                    <tr><td>Section IDs fixed</td><td>backlog, todo, in-progress, review, done</td><td>DB migration required to change</td></tr>
+                    <tr><td>One timer at a time</td><td>Enforced in <code>kanbanStore.startTimer()</code></td><td>UX clarity, data integrity</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── BUSINESS ──────────────────────────────────────── -->
+   <!-- <div id="tab-business" class="tab-content">
+
+        <div class="info-banner">
+            <span class="banner-icon">💡</span>
+            <span><strong>Elevator pitch:</strong> "Trello meets ChatGPT for small teams" — AI-powered kanban with built-in time tracking. No major competitor has AI-powered task assistance yet. This is a 12–18 month window.</span>
+        </div>
+
+        <div class="grid-2">
+            <div class="persona-card">
+                <div class="persona-title">🎯 Primary Persona — Technical Team Lead</div>
+                <div class="persona-detail">
+                    <div class="persona-row"><span class="persona-key">Role</span><span class="persona-val">Engineering managers, 5–15 person startups</span></div>
+                    <div class="persona-row"><span class="persona-key">Age</span><span class="persona-val">28–35</span></div>
+                    <div class="persona-row"><span class="persona-key">Budget</span><span class="persona-val">$5–15/user/month</span></div>
+                    <div class="persona-row"><span class="persona-key">Pain</span><span class="persona-val">Trello too basic, Jira too complex &amp; expensive</span></div>
+                </div>
+            </div>
+            <div class="persona-card">
+                <div class="persona-title">👤 Secondary Persona — Freelancer / Consultant</div>
+                <div class="persona-detail">
+                    <div class="persona-row"><span class="persona-key">Role</span><span class="persona-val">Independent PMs, consultants, designers</span></div>
+                    <div class="persona-row"><span class="persona-key">Age</span><span class="persona-val">25–40</span></div>
+                    <div class="persona-row"><span class="persona-key">Budget</span><span class="persona-val">$5–10/month</span></div>
+                    <div class="persona-row"><span class="persona-key">Pain</span><span class="persona-val">Juggling Notion + Toggl + Trello separately</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Pricing Tiers <span>— defined, NOT yet live (embargo until March 2026)</span></div>
+            <div class="pricing-grid">
+                <div class="pricing-card">
+                    <div class="pricing-tier">Free · Community</div>
+                    <div class="pricing-price">$0<sub>/mo</sub></div>
+                    <div class="pricing-ai">🤖 50 AI actions/month · Haiku 4.5</div>
+                    <div class="pricing-target">Hobbyists, trials</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:auto;">Cost: ~$0.20–0.25/user/mo</div>
+                </div>
+                <div class="pricing-card featured">
+                    <div class="pricing-tier">Pro · Individual</div>
+                    <div class="pricing-price">$10<sub>/mo</sub></div>
+                    <div class="pricing-ai">🤖 500 AI actions/month · Sonnet 4.5</div>
+                    <div class="pricing-target">Freelancers, solos</div>
+                    <div style="font-size:11px;color:var(--green);margin-top:auto;">Margin: 65–85%</div>
+                </div>
+                <div class="pricing-card">
+                    <div class="pricing-tier">Business · Teams</div>
+                    <div class="pricing-price">$25<sub>/user/mo</sub></div>
+                    <div class="pricing-ai">🤖 2,000 AI actions/user (pooled) · Sonnet + Opus</div>
+                    <div class="pricing-target">Small teams 3+</div>
+                    <div style="font-size:11px;color:var(--green);margin-top:auto;">Margin: 60–72%</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Competitive Landscape</div>
+            <table>
+                <thead>
+                    <tr><th>Competitor</th><th>Price/User</th><th>Strengths</th><th>Our Edge</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Trello</td><td>Free–$10</td><td>Simple, generous free tier</td><td>AI features + built-in time tracking</td></tr>
+                    <tr><td>Asana</td><td>$10.99–$24.99</td><td>Powerful, integrations</td><td>AI-first, simpler UX, cheaper</td></tr>
+                    <tr><td>Linear</td><td>$8–$16</td><td>Dev-focused, very fast UI</td><td>AI, broader use cases beyond dev</td></tr>
+                    <tr><td>Notion</td><td>$10–$18</td><td>Flexible, new AI (Notion AI)</td><td>Focused kanban, better time tracking</td></tr>
+                    <tr><td>Monday.com</td><td>$9–$20</td><td>Visual, customizable</td><td>AI, simpler pricing, cheaper</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Value Propositions <span>— priority order</span></div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;align-items:flex-start;gap:12px;padding:12px;background:var(--surface2);border-radius:7px;">
+                    <div style="background:rgba(88,166,255,0.15);color:var(--blue);font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;white-space:nowrap;flex-shrink:0;">#1 PRIMARY</div>
+                    <div><div style="font-size:13px;font-weight:600;">AI-Powered Productivity</div><div style="font-size:12px;color:var(--muted);margin-top:3px;">AI breaks down vague goals into actionable tasks. AI suggests improvements. Human-in-the-loop (not autopilot).</div></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:12px;padding:12px;background:var(--surface2);border-radius:7px;">
+                    <div style="background:rgba(63,185,80,0.15);color:var(--green);font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;white-space:nowrap;flex-shrink:0;">#2 SECONDARY</div>
+                    <div><div style="font-size:13px;font-weight:600;">Built-In Time Tracking</div><div style="font-size:12px;color:var(--muted);margin-top:3px;">Per-task timers included at no extra cost. Competitors charge separately for this.</div></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:12px;padding:12px;background:var(--surface2);border-radius:7px;">
+                    <div style="background:rgba(168,85,247,0.15);color:var(--purple);font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;white-space:nowrap;flex-shrink:0;">#3 FUTURE</div>
+                    <div><div style="font-size:13px;font-weight:600;">Privacy-First AI</div><div style="font-size:12px;color:var(--muted);margin-top:3px;">Multi-provider support (OpenAI, Anthropic, Perplexity). BYOK planned. Self-hosted models (Ollama) planned.</div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Success Metrics (Post-Launch)</div>
+            <table>
+                <thead><tr><th>Metric</th><th>Target</th><th>Timeframe</th></tr></thead>
+                <tbody>
+                    <tr><td>MRR</td><td>$5,000</td><td>Month 6 post-launch</td></tr>
+                    <tr><td>Free → Paid conversion</td><td>2–5%</td><td>Ongoing</td></tr>
+                    <tr><td>Monthly churn</td><td>&lt;5% paid</td><td>Ongoing</td></tr>
+                    <tr><td>CAC</td><td>&lt;$50</td><td>Average</td></tr>
+                    <tr><td>LTV</td><td>&gt;$200 (20+ months)</td><td>Average</td></tr>
+                    <tr><td>LTV/CAC ratio</td><td>&gt;4:1</td><td>Target</td></tr>
+                    <tr><td>AI satisfaction</td><td>&gt;4.0 / 5.0</td><td>Ongoing</td></tr>
+                    <tr><td>Cache hit rate</td><td>&gt;60%</td><td>Production AI</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div> -->
+
+    <!-- ── ROADMAP ────────────────────────────────────────── -->
+    <div id="tab-roadmap" class="tab-content">
+
+        <div class="warn-banner">
+            <span class="banner-icon">⚠️</span>
+            <span><strong>Core philosophy: Features follow users, not the other way around.</strong> Don't build until users pull it from you. Each phase has a minimum users count trigger — check before starting.</span>
+        </div>
+
+        <div class="phase-list">
+            <div class="phase-card">
+                <div class="phase-num" style="background:rgba(63,185,80,0.15);color:var(--green);border:1px solid rgba(63,185,80,0.3);">1</div>
+                <div class="phase-body">
+                    <div class="phase-title">MVP <span style="font-size:12px;font-weight:400;color:var(--muted)"></div>
+                    <div class="phase-trigger">Trigger: Live in production ✅</div>
+                    <ul class="phase-features">
+                        <li>Core kanban, AI chat (mock), time tracking, JWT auth</li>
+                        <li>GDPR compliance (95%+), dark mode, Design System 2.0</li>
+                        <li>Calendar view, list view, bulk operations</li>
+                    </ul>
+                </div>
+                <div class="phase-badge complete">Complete</div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-num" style="background:rgba(88,166,255,0.1);color:var(--blue);border:1px solid rgba(88,166,255,0.2);">2</div>
+                <div class="phase-body">
+                    <div class="phase-title">Multi-Board Support <span style="font-size:12px;font-weight:400;color:var(--muted)"></div>
+                    <div class="phase-trigger">Trigger: Live in production ✅</div>
+                    <ul class="phase-features">
+                        <li>DB: Add <code>Board</code> model, <code>Task.boardId</code> FK</li>
+                        <li>UI: Board switcher dropdown, "Create new board"</li>
+                        <li>Est. complexity: 2–3 days</li>
+                    </ul>
+                </div>
+                <div class="phase-badge complete">Complete</div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-num" style="background:rgba(168,85,247,0.1);color:var(--purple);border:1px solid rgba(168,85,247,0.2);">3</div>
+                <div class="phase-body">
+                    <div class="phase-title">Basic Team Features <span style="font-size:12px;font-weight:400;color:var(--muted)"></div>
+                    <div class="phase-trigger">Trigger: 10 Users say "I need my team to use this"</div>
+                    <ul class="phase-features">
+                        <li>Email invitations to teams</li>
+                        <li>Task assignment to team members</li>
+                        <li>Basic permissions: Owner / Admin / Member</li>
+                        <li>NOT: real-time sync, comments, @mentions (yet)</li>
+                    </ul>
+                </div>
+                <div class="phase-badge pending">Waiting</div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-num" style="background:rgba(210,153,34,0.1);color:var(--yellow);border:1px solid rgba(210,153,34,0.3);">4</div>
+                <div class="phase-body">
+                    <div class="phase-title">Advanced Collaboration <span style="font-size:12px;font-weight:400;color:var(--muted)"></div>
+                    <div class="phase-trigger">Trigger: 10 Users say "Teams complain about losing context on tasks"</div>
+                    <ul class="phase-features">
+                        <li>Comments on tasks</li>
+                        <li>Activity feed (who did what)</li>
+                        <li>@Mentions and notifications</li>
+                        <li>Real-time updates (WebSockets)</li>
+                    </ul>
+                </div>
+                <div class="phase-badge future">Future</div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-num" style="background:rgba(88,166,255,0.1);color:var(--blue);border:1px solid rgba(88,166,255,0.2);">5</div>
+                <div class="phase-body">
+                    <div class="phase-title">Customers &amp; Invoicing <span style="font-size:12px;font-weight:400;color:var(--muted)"></span></div>
+                    <div class="phase-trigger">Trigger: 5 Users say "I need to bill clients for my time"</div>
+                    <ul class="phase-features">
+                        <li>Customer / client records linked to tasks and boards</li>
+                        <li>Invoice generation from tracked time entries</li>
+                        <li>Billing rates per customer or task type</li>
+                        <li>Export invoices as PDF</li>
+                    </ul>
+                </div>
+                <div class="phase-badge pending">Waiting</div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-num" style="background:rgba(168,85,247,0.1);color:var(--purple);border:1px solid rgba(168,85,247,0.2);">6</div>
+                <div class="phase-body">
+                    <div class="phase-title">Documentation <span style="font-size:12px;font-weight:400;color:var(--muted)"></span></div>
+                    <div class="phase-trigger">Trigger: 10 Users say "Team need persistent knowledge alongside their tasks"</div>
+                    <ul class="phase-features">
+                        <li>Attached docs / notes per board or task</li>
+                        <li>Rich-text editor (markdown support)</li>
+                        <li>Searchable knowledge base linked to projects</li>
+                        <li>AI-assisted doc generation from completed tasks</li>
+                    </ul>
+                </div>
+                <div class="phase-badge future">Future</div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-num" style="background:rgba(248,81,73,0.1);color:var(--red);border:1px solid rgba(248,81,73,0.2);">7</div>
+                <div class="phase-body">
+                    <div class="phase-title">Enterprise Features <span style="font-size:12px;font-weight:400;color:var(--muted)"></div>
+                    <div class="phase-trigger">Trigger: Enterprises ask during sales calls &amp; closing deals depends on it</div>
+                    <ul class="phase-features">
+                        <li>Teams &amp; sub-teams, advanced RBAC</li>
+                        <li>SSO / SAML authentication</li>
+                        <li>Enhanced audit logs for compliance</li>
+                        <li>Est. complexity: 1–2 months</li>
+                    </ul>
+                </div>
+                <div class="phase-badge future">Future</div>
+            </div>
+        </div>
+
+       <!-- <div class="card">
+            <div class="card-title">Feature Tiers by Customer Count</div>
+            <table>
+                <thead><tr><th>Tier</th><th>Customer Range</th><th>Features (priority order)</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Core Expansion</strong></td>
+                        <td>25–50 customers</td>
+                        <td>Due dates &amp; reminders (2–3 days) · Recurring tasks (5–7 days) · File attachments (3–5 days)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Differentiation</strong></td>
+                        <td>100 customers</td>
+                        <td>Calendar view (2–3 wks) · Kanban customization (1 wk) · Subtasks / hierarchy (2 wks)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Integration</strong></td>
+                        <td>200–500 customers</td>
+                        <td>Public API (3–4 wks) · Google/Outlook calendar sync · Slack/Discord · Email-to-task</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Advanced AI</strong></td>
+                        <td>500+ customers</td>
+                        <td>Auto-categorization · Time estimation · Priority scoring · Daily AI summary emails</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Analytics</strong></td>
+                        <td>Enterprise sales</td>
+                        <td>Time reports for invoicing · Velocity tracking · Burndown charts</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div> -->
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div style="background:rgba(248,81,73,0.05);border:1px solid rgba(248,81,73,0.2);border-radius:8px;padding:16px;">
+                <div style="font-size:13px;font-weight:600;color:var(--red);margin-bottom:10px;">⚠️ Why team features are 10× harder</div>
+                <div style="font-size:12px;color:var(--muted);line-height:1.8;">
+                    • Real-time sync complexity<br>
+                    • Permission systems<br>
+                    • Conflict resolution ("two people edited same task")<br>
+                    • Performance at scale<br>
+                    • Security implications<br>
+                    <br>
+                    <strong style="color:var(--text)">Linear spent 2 years perfecting solo experience before adding teams.</strong> Premature team features impact infrastructure costs..
+                </div>
+            </div>
+            <div style="background:rgba(63,185,80,0.05);border:1px solid rgba(63,185,80,0.2);border-radius:8px;padding:16px;">
+                <div style="font-size:13px;font-weight:600;color:var(--green);margin-bottom:10px;">✅ Right approach</div>
+                <div style="font-size:12px;color:var(--muted);line-height:1.8;">
+                    1. Investigate user needs ✅ (done)<br>
+                    2. Build MVP ✅ (done)<br>
+                    3. Get users to test the product and give feedback - Ongoing<br>
+                    4. Build requested features<br>
+                    5. Validate with users<br>
+                    6. Repeat<br>
+                    <br>
+                    <strong style="color:var(--text)">Ask: Is this explicitly requested? Or are we speculating?</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── DECISIONS ──────────────────────────────────────── -->
+    <div id="tab-decisions" class="tab-content">
+
+        <div class="success-banner">
+            <span class="banner-icon">✅</span>
+            <span>MVP is live in production. Auth fixed Dec 23. GDPR 95%+ complete Dec 25. Backend v47 deployed on Fly.io.</span>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Key Architectural Decisions</div>
+            <div class="decision-item">
+                <span class="decision-date">Dec 17 2025</span>
+                <div>
+                    <div class="decision-title">Design System 2.0 — Vue 3 replaces React</div>
+                    <div class="decision-body">Deprecated the separate React <code>kanban_design_system/</code>. Built 10 production-ready Vue 3 components (DsButton, DsInput, DsModal, DsBadge, DsCard, DsCheckbox, DsTable, DsToast, DsBreadcrumbs, DsSidebar). Copied to <code>kanban-board/src/components/ds/</code>. Always use Ds* components — never custom buttons/badges.</div>
+                </div>
+            </div>
+            <div class="decision-item">
+                <span class="decision-date">Dec 21 2025</span>
+                <div>
+                    <div class="decision-title">Dual-mode operation (API + localStorage)</div>
+                    <div class="decision-body">Controlled by <code>VITE_ENABLE_API</code> env var. All store actions check <code>apiEnabled</code> and branch accordingly. Enables offline development and testing without a running backend.</div>
+                </div>
+            </div>
+            <div class="decision-item">
+                <span class="decision-date">Dec 23 2025</span>
+                <div>
+                    <div class="decision-title">Trust proxy: 1 (not true) — critical auth fix</div>
+                    <div class="decision-body">express-rate-limit v8.2.1 rejected <code>trust proxy: true</code> as insecure. Changed to <code>trust proxy: 1</code> to trust only Fly.io's first proxy hop. This resolved 500 errors on all auth endpoints after a 10-hour debug session (v22–v41). Lesson: always pin express-rate-limit major version.</div>
+                </div>
+            </div>
+            <div class="decision-item">
+                <span class="decision-date">Dec 24 2025</span>
+                <div>
+                    <div class="decision-title">GDPR Phase 4 — Data Processor Management added</div>
+                    <div class="decision-body">Added <code>DataProcessor</code> model with 24 fields. 10 admin-only endpoints. DPA lifecycle tracking (signed date, expiry, status). Automated expiry monitoring. GDPR Article 28 &amp; 30(2) compliant. Required before charging EU users.</div>
+                </div>
+            </div>
+            <div class="decision-item">
+                <span class="decision-date">Dec 25 2025</span>
+                <div>
+                    <div class="decision-title">GDPR user rights now accessible in-app</div>
+                    <div class="decision-body">Three GDPR rights added to Settings page: Data Export (Article 20), Consent Management (Article 7), Account Deletion (Article 17). Rate limit: 5 exports/day. Multi-step confirmation for deletion. Backend: 3 new endpoints in <code>/api/gdpr/</code>.</div>
+                </div>
+            </div>
+            <div class="decision-item">
+                <span class="decision-date">Permanent</span>
+                <div>
+                    <div class="decision-title">AI keys always in backend, never frontend</div>
+                    <div class="decision-body">All AI calls proxied through <code>/api/ai/*</code> endpoints. No API keys ever exposed in frontend code or environment variables. Applies to all AI providers (Anthropic, OpenAI, Perplexity).</div>
+                </div>
+            </div>
+            <div class="decision-item">
+                <span class="decision-date">Permanent</span>
+                <div>
+                    <div class="decision-title">Pricing embargo — staging only until March 2026</div>
+                    <div class="decision-body">All pricing/subscription features remain on <code>pricing-with-ui</code> branch. Not cherry-picked to <code>master</code> (production). Even if user requests it, ask for confirmation first. Release date: March 2026.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">GitHub Token Maintenance</div>
+            <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(210,153,34,0.06);border:1px solid rgba(210,153,34,0.2);border-radius:7px;margin-bottom:12px;">
+                <span style="font-size:16px;">⚠️</span>
+                <div style="font-size:13px;">Token <strong>"Kanban Board Deployment"</strong> expires <strong style="color:var(--yellow)">March 18, 2026</strong>. Renew at <code>github.com/settings/tokens/new</code> with <code>repo</code> + <code>workflow</code> scopes. Store in macOS Keychain via <code>git credential-osxkeychain</code>.</div>
+            </div>
+            <table>
+                <thead><tr><th>Platform</th><th>Account</th><th>Notes</th></tr></thead>
+                <tbody>
+                    <tr><td>Vercel (frontend)</td><td>hello-marcosimionis-projects</td><td>Project: kanban-board (NOT kanban-board-new). Auto-deploys on push to master.</td></tr>
+                    <tr><td>Fly.io (backend)</td><td>kanban-api-wispy-sun-3028</td><td>Deploy via <code>fly deploy</code> from kanban-backend/. 2 machines, auto-start/stop.</td></tr>
+                    <tr><td>GitHub</td><td>queochexe</td><td>Token expires Mar 18, 2026. Symptom: 401/authentication failed errors.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    </div><!-- /.main -->
+</div><!-- /.layout -->
+
+<script>
+    function showTab(id, btn) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + id).classList.add('active');
+        if (btn) btn.classList.add('active');
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Agent Orchestration — Verkview</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --surface2: #21262d;
+            --border: #30363d;
+            --text: #e6edf3;
+            --muted: #7d8590;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        header h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+        .nav-links { margin-left: auto; display: flex; gap: 6px; }
+        .nav-link { color: var(--muted); text-decoration: none; font-size: 12px; padding: 4px 10px; border-radius: 5px; border: 1px solid var(--border); transition: all 0.15s; }
+        .nav-link:hover { color: var(--text); background: var(--surface2); }
+        .nav-link.active { color: var(--text); background: var(--surface2); border-color: var(--muted); }
+
+        .badge {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2px 10px;
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 210px 1fr;
+            flex: 1;
+            height: calc(100vh - 49px);
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            overflow-y: auto;
+            padding: 16px 0;
+        }
+
+        .sidebar-section { padding: 0 12px; margin-bottom: 24px; }
+
+        .sidebar-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            padding: 0 4px;
+            margin-bottom: 6px;
+        }
+
+        .wf-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            background: none;
+            border: none;
+            padding: 7px 8px;
+            border-radius: 6px;
+            color: var(--muted);
+            font-size: 13px;
+            cursor: pointer;
+            margin-bottom: 1px;
+            transition: all 0.15s;
+        }
+        .wf-btn:hover { background: var(--surface2); color: var(--text); }
+        .wf-btn.active { background: var(--surface2); color: var(--text); font-weight: 500; }
+
+        .agent-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 1px;
+            transition: background 0.15s;
+        }
+        .agent-chip:hover { background: var(--surface2); }
+
+        .agent-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .agent-chip-name { font-size: 13px; color: var(--muted); }
+
+        /* ── Main ── */
+        .main {
+            overflow-y: auto;
+            padding: 28px 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .wf-header { display: flex; flex-direction: column; gap: 5px; }
+        .wf-title { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+        .wf-desc { color: var(--muted); font-size: 13px; }
+        .wf-flow-label {
+            font-family: 'SF Mono', Consolas, monospace;
+            font-size: 11px;
+            color: var(--muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 4px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 2px;
+        }
+
+        /* ── Flow diagram ── */
+        .flow-diagram {
+            display: flex;
+            align-items: flex-start;
+            gap: 0;
+            overflow-x: auto;
+            padding: 8px 0 4px 8px;
+        }
+
+        .flow-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+        }
+
+        .flow-card {
+            width: 130px;
+            padding: 14px 12px;
+            border-radius: 10px;
+            border: 2px solid var(--border);
+            background: var(--surface);
+            text-align: center;
+            transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .flow-step:hover .flow-card { border-color: var(--ac); }
+        .flow-step.active .flow-card {
+            border-color: var(--ac);
+            box-shadow: 0 0 0 1px var(--ac), 0 0 20px var(--ag);
+            background: var(--surface2);
+            transform: translateY(-2px) scale(1.04);
+        }
+        .flow-step.completed .flow-card { opacity: 0.45; }
+        .flow-step.upcoming .flow-card { opacity: 0.35; }
+
+        .flow-icon { font-size: 22px; display: block; margin-bottom: 7px; }
+        .flow-name { font-size: 11px; font-weight: 600; line-height: 1.3; }
+        .step-num { font-size: 10px; color: var(--muted); font-weight: 500; }
+
+        .flow-arrow {
+            padding: 0 6px;
+            padding-bottom: 24px;
+            color: var(--border);
+            font-size: 18px;
+            flex-shrink: 0;
+            align-self: center;
+            margin-bottom: 7px;
+        }
+        .flow-arrow.lit { color: var(--muted); }
+
+        /* ── Step detail ── */
+        .step-detail {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: border-color 0.3s;
+        }
+
+        .step-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .step-badge {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid currentColor;
+        }
+
+        .step-title { font-size: 15px; font-weight: 600; }
+        .step-counter { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+        .step-body {
+            padding: 18px 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .sub-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--muted);
+            font-weight: 700;
+            margin-bottom: 9px;
+        }
+
+        .step-desc {
+            font-size: 13px;
+            line-height: 1.65;
+            color: var(--muted);
+            grid-column: 1 / -1;
+        }
+
+        .task-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+        .task-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .task-list li::before {
+            content: '';
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: var(--ac, var(--muted));
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+
+        .output-box {
+            font-family: 'SF Mono', Consolas, monospace;
+            font-size: 11px;
+            color: var(--muted);
+            background: var(--surface2);
+            padding: 9px 11px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            word-break: break-all;
+            line-height: 1.5;
+        }
+
+        .step-nav {
+            padding: 12px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface2);
+            color: var(--text);
+            font-size: 12px;
+            cursor: pointer;
+            transition: border-color 0.15s;
+        }
+        .nav-btn:hover:not(:disabled) { border-color: var(--muted); }
+        .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .nav-dots { display: flex; gap: 6px; align-items: center; }
+        .nav-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--border);
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .nav-dot.active { transform: scale(1.4); }
+
+        .kb-hint { margin-left: auto; font-size: 11px; color: var(--muted); }
+        kbd {
+            display: inline-block;
+            padding: 1px 5px;
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            font-size: 10px;
+            background: var(--surface2);
+        }
+
+        /* ── Handoff section ── */
+        .info-section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+        }
+
+        .info-title {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+
+        .cards-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .mini-card {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+        }
+        .mini-card-title { font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+        .mini-card-desc { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+        /* ── Quality gates ── */
+        .gates-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .gate-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+        }
+        .gate-card-title {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .gate-items { display: flex; flex-direction: column; gap: 4px; }
+        .gate-item {
+            font-size: 11px;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            line-height: 1.4;
+        }
+        .gate-item::before {
+            content: '';
+            width: 4px; height: 4px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .section-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        /* ── Agent panel ── */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.55);
+            z-index: 99;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s;
+        }
+        .overlay.on { opacity: 1; pointer-events: all; }
+
+        .agent-panel {
+            position: fixed;
+            top: 0; right: -360px;
+            width: 360px;
+            height: 100vh;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            z-index: 100;
+            transition: right 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        .agent-panel.open { right: 0; }
+
+        .panel-head {
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            background: var(--surface);
+        }
+        .panel-head-left { display: flex; align-items: center; gap: 10px; }
+        .panel-head-icon { font-size: 26px; }
+        .panel-head-name { font-size: 16px; font-weight: 600; }
+        .panel-head-role { font-size: 11px; color: var(--muted); }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 22px;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 4px;
+            line-height: 1;
+        }
+        .close-btn:hover { color: var(--text); background: var(--surface2); }
+
+        .panel-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 20px; }
+
+        .tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+        .tag {
+            padding: 3px 9px;
+            border-radius: 20px;
+            font-size: 11px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+
+        .do-list, .dont-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+        .do-list li, .dont-list li {
+            display: flex; align-items: flex-start; gap: 7px;
+            font-size: 12px; line-height: 1.4;
+        }
+        .do-list li::before { content: '✓'; color: #22c55e; font-weight: 700; flex-shrink: 0; }
+        .dont-list li::before { content: '✗'; color: #ef4444; font-weight: 700; flex-shrink: 0; }
+
+        .tip-box {
+            padding: 11px 13px;
+            background: var(--surface2);
+            border-radius: 7px;
+            border: 1px solid var(--border);
+        }
+        .tip-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; margin-bottom: 5px; }
+        .tip-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+        <rect x="1" y="1" width="7" height="7" rx="1.5" fill="#a855f7"/>
+        <rect x="10" y="1" width="7" height="7" rx="1.5" fill="#3b82f6"/>
+        <rect x="1" y="10" width="7" height="7" rx="1.5" fill="#22c55e"/>
+        <rect x="10" y="10" width="7" height="7" rx="1.5" fill="#f59e0b"/>
+    </svg>
+    <h1>AI Agent Orchestration</h1>
+    <span class="badge">Verkview · 4 agents · 6 workflows</span>
+    <nav class="nav-links">
+        <a class="nav-link active" href="visualization.html">Orchestration</a>
+        <a class="nav-link" href="decision-tree.html">Calibration Logic</a>
+        <a class="nav-link" href="project-context.html">Project Context</a>
+    </nav>
+</header>
+
+<div class="layout">
+    <nav class="sidebar">
+        <div class="sidebar-section">
+            <div class="sidebar-label">Workflows</div>
+            <div id="wf-list"></div>
+        </div>
+        <div class="sidebar-section">
+            <div class="sidebar-label">Agents — click to expand</div>
+            <div id="agent-list"></div>
+        </div>
+    </nav>
+
+    <main class="main">
+        <div style="border-left:3px solid var(--border);padding:10px 16px;background:var(--surface);border-radius:0 8px 8px 0;font-size:13px;color:var(--muted);line-height:1.7;">
+            Agent orchestration is the coordination layer that defines how multiple AI agents divide work, hand off results, and know when to pause for human review. Without it, agents overlap, contradict each other, or run without accountability.
+        </div>
+        <div class="wf-header">
+            <div class="wf-title" id="wf-title"></div>
+            <div class="wf-desc" id="wf-desc"></div>
+            <code class="wf-flow-label" id="wf-flow"></code>
+        </div>
+
+        <div class="flow-diagram" id="flow-diagram"></div>
+
+        <div class="step-detail" id="step-detail">
+            <div class="step-header" id="step-header"></div>
+            <div class="step-body" id="step-body"></div>
+            <div class="step-nav" id="step-nav"></div>
+        </div>
+
+        <div class="info-section">
+            <div class="info-title">🔄 Agent Handoff Patterns</div>
+            <div class="cards-row">
+                <div class="mini-card">
+                    <div class="mini-card-title">Sequential</div>
+                    <div class="mini-card-desc">Agent A completes → human reviews → Agent B gets output as input. Best for 2–3 agents with full oversight.</div>
+                </div>
+                <div class="mini-card">
+                    <div class="mini-card-title">File Reference</div>
+                    <div class="mini-card-desc">Agents write to /docs/. Next agent reads with Read tool. Human can modify between steps.</div>
+                </div>
+                <div class="mini-card">
+                    <div class="mini-card-title">Parallel</div>
+                    <div class="mini-card-desc">Independent agents run simultaneously (e.g. backend + frontend). Merge when both complete.</div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-label">Quality Gates — required before production</div>
+            <div class="gates-grid" id="gates"></div>
+        </div>
+    </main>
+</div>
+
+<div class="overlay" id="overlay" onclick="closePanel()"></div>
+
+<div class="agent-panel" id="agent-panel">
+    <div class="panel-head">
+        <div class="panel-head-left">
+            <span class="panel-head-icon" id="p-icon"></span>
+            <div>
+                <div class="panel-head-name" id="p-name"></div>
+                <div class="panel-head-role" id="p-role"></div>
+            </div>
+        </div>
+        <button class="close-btn" onclick="closePanel()">×</button>
+    </div>
+    <div class="panel-body" id="p-body"></div>
+</div>
+
+<script>
+const A = {
+    pm: {
+        name:'Product Manager', role:'Requirements & Planning', icon:'📋',
+        color:'#a855f7', glow:'rgba(168,85,247,0.22)',
+        delegation: true,
+        // Claude Code permissions (AGENT_ORCHESTRATION.md)
+        ccTools: ['Read','Glob','Grep','WebSearch'],
+        // CrewAI custom tools (agents/product_manager.py)
+        customTools: [
+            { name:'create_spec_document', desc:'Writes formal specifications to product_specs/' },
+            { name:'ask_stakeholder_question', desc:'Interactive Q&A — pauses execution and prompts user for input' },
+            { name:'review_implementation', desc:'Reviews developer output against original requirements' }
+        ],
+        inputs:['User needs','Business goals','Feature requests'],
+        outputs:['User stories','Requirements docs','Roadmaps','User guides'],
+        do:['Vague idea needing clarification','Prioritize multiple features','Create implementation roadmap','Write user documentation','Convert gaps to sprint tasks'],
+        dont:['Writing code','Technical architecture','Bug fixes','DB schema design']
+    },
+    sa: {
+        name:'Solution Architect', role:'Technical Design', icon:'🏗️',
+        color:'#3b82f6', glow:'rgba(59,130,246,0.22)',
+        delegation: true,
+        ccTools: ['Read','Glob','Grep','Write'],
+        customTools: [
+            { name:'create_architecture_diagram', desc:'Generates Mermaid diagrams, saves to docs/architecture/' },
+            { name:'define_component_interface', desc:'Creates TypeScript Props/Emits/State interfaces in docs/interfaces/' },
+            { name:'analyze_technical_feasibility', desc:'Evaluates feasibility, complexity, risks, and required tech' },
+            { name:'design_data_model', desc:'Generates TypeScript domain models in docs/models/' },
+            { name:'review_architectural_consistency', desc:'Checks codebase against patterns: coupling, state, types, performance' },
+            { name:'create_technical_specification', desc:'Full tech spec with context, decisions, security, perf, testing' }
+        ],
+        inputs:['Requirements docs','Existing architecture','Code to review'],
+        outputs:['Architecture specs','API designs','Gap analyses','DB schemas'],
+        do:['Design a system or component','Review architecture','Check GDPR/security compliance','Design API contracts','Assess technical feasibility'],
+        dont:['Writing user stories','Implementing code','Writing tests','User documentation']
+    },
+    sd: {
+        name:'Senior Developer', role:'Code Implementation', icon:'💻',
+        color:'#22c55e', glow:'rgba(34,197,94,0.22)',
+        delegation: false,
+        ccTools: ['Read','Write','Edit','Bash'],
+        customTools: [
+            { name:'write_vue_component', desc:'Creates Vue SFC files (<script setup>, <template>, <style scoped>) in src/components/' },
+            { name:'run_tests', desc:'Runs npm run test — executes full Vitest suite, returns pass/fail' },
+            { name:'review_code_quality', desc:'Runs ESLint + TypeScript checker, returns quality report' }
+        ],
+        inputs:['Specifications','Architecture docs','Bug reports'],
+        outputs:['Production code','Unit tests','DB migrations','Bug fixes'],
+        do:['Have spec and need implementation','Fix a known bug','Refactor code','Write unit tests','Create DB migrations'],
+        dont:['Figuring out requirements','Designing architecture','Creating test plans','Business strategy']
+    },
+    qa: {
+        name:'QA Agent', role:'Quality Assurance', icon:'🧪',
+        color:'#f59e0b', glow:'rgba(245,158,11,0.22)',
+        delegation: false,
+        ccTools: ['Read','Write','Edit','Bash','Glob','Grep'],
+        customTools: [
+            { name:'run_test_suite', desc:'npm test --coverage — runs Vitest with coverage report' },
+            { name:'verify_build', desc:'npm run build — checks TypeScript + Vite build (2 min timeout)' },
+            { name:'check_code_quality', desc:'npx vue-tsc --noEmit — TypeScript-only type check' },
+            { name:'verify_documentation', desc:'Checks README.md, CLAUDE.md, specs exist and are non-empty' },
+            { name:'review_component_structure', desc:'Scans src/ for Vue files, stores, types, composables' },
+            { name:'check_accessibility', desc:'Static scan for aria-label, roles, semantic HTML, img alt' },
+            { name:'generate_qa_report', desc:'Aggregates all findings into a structured QA summary report' }
+        ],
+        inputs:['Code','Requirements','Bug descriptions'],
+        outputs:['Test plans','E2E tests','Bug reports','Validation reports'],
+        do:['Test a new feature','Investigate a bug','Validate compliance','Create E2E tests','Verify a fix'],
+        dont:['Writing feature code','Designing architecture','Creating requirements','Business strategy']
+    }
+};
+
+const TIPS = {
+    pm: 'When unsure which agent to start with, begin with Product Manager to clarify requirements.',
+    sa: 'Always reference /docs/agents/PROJECT_CONTEXT.md in prompts for full tech stack context.',
+    sd: 'Provide an architecture spec for best results. For obvious bugs, skip straight here.',
+    qa: 'Use the resume parameter with a previous agent ID to continue interrupted work.'
+};
+
+const WF = [
+    { id:'feature', name:'New Feature', icon:'✨', desc:'Full cycle from user request to production', flow:'User → PM → SA → SD → QA → Production',
+      steps:[
+        { agent:'pm', title:'Requirements & Spec', desc:'Translates the user request into clear user stories with acceptance criteria, a requirements doc, P0/P1/P2 prioritization, and estimated business value.', tasks:['User stories with acceptance criteria','Feature requirements document','Priority level (P0/P1/P2)','Business value estimate'], out:'/docs/planning/[FEATURE]_REQUIREMENTS.md' },
+        { agent:'sa', title:'Technical Design', desc:'Designs technical architecture including database schema changes, API endpoint contracts, Mermaid architecture diagrams, and security and performance considerations.', tasks:['Technical specification','Database schema changes','API endpoint contracts','Architecture diagrams (Mermaid)','Security & performance analysis'], out:'/docs/architecture/[FEATURE]_SPECIFICATION.md' },
+        { agent:'sd', title:'Implementation', desc:'Implements backend and frontend per spec, writes unit tests (80%+ coverage), creates database migrations, and updates API documentation.', tasks:['Backend implementation','Frontend implementation','Unit tests (80%+ coverage)','Database migration','API documentation update'], out:'/kanban-backend/src/ + /kanban-board/src/' },
+        { agent:'qa', title:'Testing & Validation', desc:'Creates comprehensive test plan, writes integration and E2E tests, validates all acceptance criteria, and reports any bugs found.', tasks:['Test plan','Integration / E2E tests','Manual testing checklist','Bug reports (if any)','Validation report'], out:'/docs/testing/[FEATURE]_TEST_REPORT.md' }
+      ]
+    },
+    { id:'bugfix', name:'Bug Fix', icon:'🐛', desc:'Rapid response to reported bugs', flow:'Bug Report → QA (investigate) → SD (fix) → QA (verify)',
+      steps:[
+        { agent:'qa', title:'Bug Investigation', desc:'Reproduces the bug, identifies root cause, assesses severity (critical/high/medium/low), and documents affected components with reproduction steps.', tasks:['Reproduce the bug','Identify root cause','Severity assessment','Affected components list','Detailed bug report'], out:'/docs/testing/BUGS.md (append)' },
+        { agent:'sd', title:'Bug Fix', desc:'Fixes the root cause per bug report, adds a regression test to prevent recurrence, verifies the fix does not break existing functionality.', tasks:['Fix root cause','Add regression test','Verify no regressions','Code comments','Git commit'], out:'Updated code + regression tests' },
+        { agent:'qa', title:'Verification', desc:'Tests that the bug is fixed, verifies no regressions, updates bug status to verified, and closes the bug report.', tasks:['Verify fix works','Regression check','Update bug status','Close bug report'], out:'Bug report updated (status: verified)' }
+      ]
+    },
+    { id:'archreview', name:'Architecture Review', icon:'🔍', desc:'Review for GDPR, security, or performance', flow:'Review Request → SA (analyze) → PM (plan)',
+      steps:[
+        { agent:'sa', title:'Architecture Analysis', desc:'Reviews current implementation against best practices, identifies gaps and issues, assesses risks by severity × likelihood, and provides prioritized recommendations.', tasks:['Review current implementation','Compare against standards','Gap analysis','Risk assessment','Prioritized recommendations'], out:'/docs/architecture/[SYSTEM]_REVIEW.md' },
+        { agent:'pm', title:'Prioritization & Planning', desc:'Converts architectural gaps into user stories, prioritizes by risk × impact, groups into sprints, estimates effort, and creates implementation roadmap.', tasks:['Convert gaps to user stories','Risk × impact prioritization','Sprint grouping','Effort estimation','Implementation roadmap'], out:'/docs/planning/[SYSTEM]_TASK_BREAKDOWN.md' }
+      ]
+    },
+    { id:'codereview', name:'Code Review', icon:'🔬', desc:'Improve quality, security, or maintainability', flow:'Review Request → SA (identify) → SD (refactor)',
+      steps:[
+        { agent:'sa', title:'Code Review', desc:'Identifies code smells, anti-patterns, security vulnerabilities, assesses test coverage, TypeScript type safety and adherence to project standards.', tasks:['Identify code smells','Security vulnerabilities','Test coverage assessment','TypeScript type safety','Standards compliance'], out:'/docs/architecture/CODE_REVIEW_[DATE].md' },
+        { agent:'sd', title:'Refactoring', desc:'Addresses high-priority issues first, refactors while maintaining functionality, adds missing tests, updates documentation, verifies all tests pass.', tasks:['High-priority fixes first','Refactor code','Add missing tests','Update documentation','Verify all tests pass'], out:'Refactored code + updated tests' }
+      ]
+    },
+    { id:'apidev', name:'API Development', icon:'⚡', desc:'Design and implement a new API endpoint', flow:'Requirement → SA (design) → SD (implement) → QA (test)',
+      steps:[
+        { agent:'sa', title:'API Design', desc:'Defines HTTP method and path, request/response schemas, error codes, authentication requirements, rate limiting, and security implications.', tasks:['HTTP method & path','Request/response schemas','Error codes & messages','Auth/authorization spec','Rate limiting & security'], out:'/docs/architecture/API_[ENDPOINT_NAME].md' },
+        { agent:'sd', title:'Implementation', desc:'Creates route, controller, Zod validation middleware, authentication middleware, implements business logic, writes unit tests per the API spec.', tasks:['Create route','Create controller','Zod validation schema','Auth middleware','Unit tests'], out:'/kanban-backend/src/routes/ + controllers/' },
+        { agent:'qa', title:'API Testing', desc:'Writes integration tests covering happy path, all error cases (400–500), authentication, authorization, and validates response schemas match spec.', tasks:['Integration tests','Happy path','Error cases (400–500)','Auth/authorization tests','Schema validation'], out:'/docs/testing/API_[ENDPOINT]_TESTS.md' }
+      ]
+    },
+    { id:'docs', name:'Documentation', icon:'📝', desc:'User and technical docs after code changes', flow:'Code Change → PM (user docs) → SA (tech docs)',
+      steps:[
+        { agent:'pm', title:'User Documentation', desc:'Writes user-facing guide, creates FAQ, updates changelog, and updates main README if applicable.', tasks:['User guide','FAQ section','Changelog update','README update (if applicable)'], out:'/docs/guides/[FEATURE]_GUIDE.md' },
+        { agent:'sa', title:'Technical Documentation', desc:'Updates API docs, architecture diagrams, database schema docs, deployment guide if needed, and PROJECT_CONTEXT.md for major changes.', tasks:['API documentation','Architecture diagrams','DB schema docs','Deployment guide','PROJECT_CONTEXT.md update'], out:'/docs/architecture/*.md' }
+      ]
+    }
+];
+
+const GATES = [
+    { agent:'pm', title:'Requirements Gate', items:['User stories defined','Acceptance criteria clear','Business value justified'] },
+    { agent:'sa', title:'Design Gate', items:['Architecture reviewed','Security assessed','Backward compatibility verified'] },
+    { agent:'sd', title:'Implementation Gate', items:['Code per spec','Unit tests 80%+','No TypeScript errors','No security issues'] },
+    { agent:'qa', title:'Testing Gate', items:['All criteria tested','Integration tests pass','No critical bugs','Manual testing done'] }
+];
+
+let cwf = WF[0], cstep = 0;
+
+function init() {
+    // Workflow list
+    document.getElementById('wf-list').innerHTML = WF.map((w,i) =>
+        `<button class="wf-btn${i===0?' active':''}" onclick="selWF(${i})" id="wb${i}">${w.icon} ${w.name}</button>`
+    ).join('');
+
+    // Agent list
+    document.getElementById('agent-list').innerHTML = Object.entries(A).map(([id,a]) =>
+        `<div class="agent-chip" onclick="openPanel('${id}')"><div class="agent-dot" style="background:${a.color}"></div><span class="agent-chip-name">${a.name}</span></div>`
+    ).join('');
+
+    // Gates
+    document.getElementById('gates').innerHTML = GATES.map(g => {
+        const ag = A[g.agent];
+        return `<div class="gate-card" style="--ac:${ag.color}">
+            <div class="gate-card-title"><span>${ag.icon}</span><span style="color:${ag.color}">${g.title}</span></div>
+            <div class="gate-items">${g.items.map(i=>`<div class="gate-item" style="--ac:${ag.color}">${i}</div>`).join('')}</div>
+        </div>`;
+    }).join('');
+
+    renderWF();
+}
+
+function selWF(i) {
+    cwf = WF[i]; cstep = 0;
+    document.querySelectorAll('.wf-btn').forEach((b,j) => b.classList.toggle('active', j===i));
+    renderWF();
+}
+
+function renderWF() {
+    document.getElementById('wf-title').textContent = cwf.name;
+    document.getElementById('wf-desc').textContent = cwf.desc;
+    document.getElementById('wf-flow').textContent = cwf.flow;
+    renderDiagram();
+    renderStep();
+}
+
+function renderDiagram() {
+    const steps = cwf.steps;
+    document.getElementById('flow-diagram').innerHTML = steps.map((s,i) => {
+        const ag = A[s.agent];
+        const cls = i===cstep?'active':i<cstep?'completed':'upcoming';
+        const arrow = i<steps.length-1
+            ? `<div class="flow-arrow${i<=cstep?' lit':''}">→</div>` : '';
+        return `<div class="flow-step ${cls}" style="--ac:${ag.color};--ag:${ag.glow}" onclick="goto(${i})">
+            <div class="flow-card">
+                <span class="flow-icon">${ag.icon}</span>
+                <div class="flow-name">${ag.name}</div>
+            </div>
+            <div class="step-num">Step ${i+1}</div>
+        </div>${arrow}`;
+    }).join('');
+}
+
+function renderStep() {
+    const s = cwf.steps[cstep];
+    const ag = A[s.agent];
+    const n = cwf.steps.length;
+
+    document.getElementById('step-detail').style.borderColor = ag.color + '55';
+
+    document.getElementById('step-header').innerHTML =
+        `<span class="step-badge" style="color:${ag.color};border-color:${ag.color}">${ag.icon} ${ag.name}</span>
+         <span class="step-title">${s.title}</span>
+         <span class="step-counter">Step ${cstep+1} of ${n}</span>`;
+
+    document.getElementById('step-body').innerHTML =
+        `<div style="grid-column:1/-1"><div class="sub-label">What this agent does</div><p class="step-desc">${s.desc}</p></div>
+         <div style="--ac:${ag.color}"><div class="sub-label">Deliverables</div><ul class="task-list">${s.tasks.map(t=>`<li>${t}</li>`).join('')}</ul></div>
+         <div><div class="sub-label">Output location</div><div class="output-box">${s.out}</div></div>`;
+
+    const dots = cwf.steps.map((_,i) =>
+        `<button class="nav-dot${i===cstep?' active':''}" style="${i===cstep?`background:${ag.color}`:''}" onclick="goto(${i})"></button>`
+    ).join('');
+
+    document.getElementById('step-nav').innerHTML =
+        `<button class="nav-btn" onclick="prev()" ${cstep===0?'disabled':''}>← Prev</button>
+         <div class="nav-dots">${dots}</div>
+         <button class="nav-btn" onclick="next()" ${cstep===n-1?'disabled':''}>Next →</button>
+         <span class="kb-hint"><kbd>←</kbd> <kbd>→</kbd> to navigate</span>`;
+}
+
+function goto(i) { cstep=i; renderDiagram(); renderStep(); }
+function prev() { if(cstep>0) goto(cstep-1); }
+function next() { if(cstep<cwf.steps.length-1) goto(cstep+1); }
+
+function openPanel(id) {
+    const ag = A[id];
+    document.getElementById('p-icon').textContent = ag.icon;
+    document.getElementById('p-name').textContent = ag.name;
+    document.getElementById('p-role').textContent = ag.role;
+    document.getElementById('p-body').innerHTML =
+        `<div style="display:flex;align-items:center;gap:10px;padding:10px 13px;background:var(--surface2);border:1px solid var(--border);border-radius:7px">
+            <span style="font-size:18px">${ag.delegation ? '🔀' : '🔒'}</span>
+            <div>
+                <div style="font-size:12px;font-weight:600;color:${ag.delegation ? ag.color : 'var(--muted)'}">${ag.delegation ? 'Can delegate to other agents' : 'Cannot delegate — implements only'}</div>
+                <div style="font-size:11px;color:var(--muted)">allow_delegation: ${ag.delegation}</div>
+            </div>
+        </div>
+        <div>
+            <div class="sub-label">Claude Code permissions</div>
+            <div class="tag-row">${ag.ccTools.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:5px">From AGENT_ORCHESTRATION.md — file system access level</div>
+        </div>
+        <div>
+            <div class="sub-label">CrewAI custom tools (agents/*.py)</div>
+            <div style="display:flex;flex-direction:column;gap:7px">${ag.customTools.map(t=>`
+                <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:9px 11px">
+                    <div style="font-size:11px;font-weight:600;font-family:'SF Mono',Consolas,monospace;color:${ag.color};margin-bottom:3px">${t.name}</div>
+                    <div style="font-size:11px;color:var(--muted);line-height:1.4">${t.desc}</div>
+                </div>`).join('')}
+            </div>
+        </div>
+        <div><div class="sub-label">Typical inputs</div><div class="tag-row">${ag.inputs.map(t=>`<span class="tag">${t}</span>`).join('')}</div></div>
+        <div><div class="sub-label">Typical outputs</div><div class="tag-row">${ag.outputs.map(t=>`<span class="tag">${t}</span>`).join('')}</div></div>
+        <div><div class="sub-label">Use when...</div><ul class="do-list">${ag.do.map(d=>`<li>${d}</li>`).join('')}</ul></div>
+        <div><div class="sub-label">Don't use for...</div><ul class="dont-list">${ag.dont.map(d=>`<li>${d}</li>`).join('')}</ul></div>
+        <div class="tip-box"><div class="tip-label">Tip</div><div class="tip-text">${TIPS[id]}</div></div>`;
+    document.getElementById('agent-panel').style.setProperty('--ac', ag.color);
+    document.getElementById('agent-panel').classList.add('open');
+    document.getElementById('overlay').classList.add('on');
+}
+
+function closePanel() {
+    document.getElementById('agent-panel').classList.remove('open');
+    document.getElementById('overlay').classList.remove('on');
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key==='ArrowRight') next();
+    if (e.key==='ArrowLeft') prev();
+    if (e.key==='Escape') closePanel();
+});
+
+init();
+</script>
+</body>
+</html>
