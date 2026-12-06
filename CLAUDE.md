@@ -8,6 +8,13 @@ A static HTML visualizer for the AI agent orchestration documentation of the Ver
 
 No build system, no dependencies, no package manager. Open any `.html` file directly in a browser.
 
+## Deployment
+
+Deployed as a static site on Vercel, auto-deploying from the `main` branch of `github.com/queochexe/agents-orchestration`.
+
+- Live: https://agents-orchestration.vercel.app/visualization.html
+- Vercel project: `hello-marcosimionis-projects/agents-orchestration`
+
 ## File Structure
 
 | File | Purpose |
